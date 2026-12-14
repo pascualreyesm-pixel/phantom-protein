@@ -20,6 +20,39 @@ function escapeHtml(value: string) {
 }
 function pesos(valor: number) { return `$${valor.toLocaleString("es-CL")}`; }
 
+/**
+ * Aviso interno a la tienda para casos que requieren revisión manual
+ * (pago duplicado, reembolso, contracargo, monto distinto). Nunca lanza error:
+ * un aviso fallido no debe afectar la confirmación del pago.
+ */
+export async function enviarAlertaPagoAdmin(alerta: {
+  clave: string;
+  asunto: string;
+  numeroPedido: string;
+  paymentId: string;
+  detalle: string;
+}) {
+  try {
+    const apiKey = process.env.RESEND_API_KEY;
+    const destino = process.env.PEDIDO_EMAIL_DESTINO;
+    const from = process.env.RESEND_FROM_EMAIL;
+    if (!apiKey || !destino || !from) {
+      console.error("No se pudo enviar alerta de pago: falta configuración de Resend.", alerta.asunto);
+      return;
+    }
+    const prefijo = process.env.VERCEL_ENV === "preview" ? "[PRUEBA SANDBOX] " : "";
+    const { error } = await new Resend(apiKey).emails.send({
+      from,
+      to: [destino],
+      subject: `${prefijo}⚠️ ${alerta.asunto} — ${alerta.numeroPedido}`,
+      html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:640px"><h2 style="margin:0 0 12px">${escapeHtml(alerta.asunto)}</h2><p><strong>Pedido:</strong> ${escapeHtml(alerta.numeroPedido)}</p><p><strong>Pago Mercado Pago:</strong> ${escapeHtml(alerta.paymentId)}</p><p>${escapeHtml(alerta.detalle)}</p><p style="color:#6b7280;font-size:13px">Revisa este pago en el panel de Mercado Pago antes de despachar o devolver dinero.</p></div>`,
+    }, { idempotencyKey: `alerta-pago/${alerta.clave}` });
+    if (error) console.error("Resend rechazó la alerta de pago:", error.message);
+  } catch (error) {
+    console.error("Error enviando alerta de pago:", error);
+  }
+}
+
 export async function enviarEmailPedidoPagado(pedido: PedidoEmail, pago: PagoEmail) {
   const apiKey = process.env.RESEND_API_KEY;
   const destino = process.env.PEDIDO_EMAIL_DESTINO;

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { sincronizarPagoMercadoPago } from "@/lib/payment/sincronizar-pago";
+import { PagoNoAplicableError, sincronizarPagoMercadoPago } from "@/lib/payment/sincronizar-pago";
 
 export const runtime = "nodejs";
 
@@ -88,9 +88,17 @@ export async function POST(request: NextRequest) {
 
     // La misma rutina se usa en el retorno del comprador: consulta el pago por API,
     // valida external_reference, monto y moneda, actualiza Supabase y envía el correo.
-    await sincronizarPagoMercadoPago(dataId);
+    // reintentarEmail: si el correo a la tienda falla, se responde 500 para que
+    // Mercado Pago reintente la notificación más tarde.
+    await sincronizarPagoMercadoPago(dataId, { reintentarEmail: true });
     return NextResponse.json({ received: true });
   } catch (error) {
+    if (error instanceof PagoNoAplicableError) {
+      // Pago ajeno a la tienda, sin pedido o con monto distinto: reintentar no
+      // cambia nada, así que se confirma recepción para cortar los reintentos.
+      console.warn("Webhook Mercado Pago ignorado:", error.message);
+      return NextResponse.json({ received: true, ignored: true });
+    }
     console.error("Webhook Mercado Pago:", error);
     return NextResponse.json({ error: "Error procesando webhook." }, { status: 500 });
   }

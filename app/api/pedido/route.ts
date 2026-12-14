@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
 
     if (insertError || !creado) {
       console.error("Error guardando pedido:", insertError);
-      return NextResponse.json({ error: "No se pudo guardar el pedido. Comprueba que ejecutaste la migración SQL incluida." }, { status: 500 });
+      return NextResponse.json({ error: "No pudimos registrar tu pedido. Intenta nuevamente en unos minutos." }, { status: 500 });
     }
     pedidoId = creado.id;
 
@@ -151,8 +151,9 @@ export async function POST(request: NextRequest) {
         console.error("No se pudo limpiar un pedido cuya preferencia falló:", cleanupError);
       }
     }
+    // El detalle técnico (Mercado Pago, Supabase, variables faltantes) queda en los
+    // logs del servidor; al cliente nunca se le muestra.
     console.error("Error creando pedido:", error);
-    const mensaje = error instanceof Error ? error.message : "Error desconocido.";
-    return NextResponse.json({ error: mensaje }, { status: 500 });
+    return NextResponse.json({ error: "No pudimos iniciar el pago. Intenta nuevamente en unos minutos." }, { status: 500 });
   }
 }

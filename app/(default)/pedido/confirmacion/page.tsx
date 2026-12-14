@@ -14,7 +14,12 @@ function ConfirmacionContenido() {
   vaciarRef.current = vaciar;
   const numero = searchParams.get("numero") || "";
   const token = searchParams.get("token") || "";
-  const paymentId = searchParams.get("payment_id") || searchParams.get("collection_id") || "";
+  // Mercado Pago envía payment_id=null (como texto) cuando no hubo pago: solo
+  // aceptamos IDs numéricos.
+  const paymentIdUrl = searchParams.get("payment_id") || searchParams.get("collection_id") || "";
+  const paymentId = /^\d{1,30}$/.test(paymentIdUrl) ? paymentIdUrl : "";
+  // back_url de failure: el comprador volvió sin un pago aprobado.
+  const volvioPorFallo = searchParams.get("resultado") === "failure";
   const [estado, setEstado] = useState<EstadoVista>("consultando");
 
   useEffect(() => {
@@ -45,7 +50,7 @@ function ConfirmacionContenido() {
             vaciarRef.current();
             return;
           }
-          if (confirmacion.ok && pago.status === "rejected") {
+          if (confirmacion.ok && (pago.status === "rejected" || pago.status === "cancelled")) {
             setEstado("rechazado");
             return;
           }
@@ -57,14 +62,18 @@ function ConfirmacionContenido() {
         const data = await response.json();
         if (!activo) return;
         if (response.ok && data.pagado === true) {
+          // Pagado según nuestro servidor: el correo interno no condiciona lo que ve el cliente.
           vaciarRef.current();
-          if (data.emailEnviado === true || !paymentId) {
-            setEstado("pagado");
-            return;
-          }
+          setEstado("pagado");
+          return;
         }
         if (!response.ok && response.status === 404) {
           setEstado("error");
+          return;
+        }
+        // Volvió por la URL de failure y el pedido no está pagado: no hacerlo esperar.
+        if (response.ok && volvioPorFallo && (!paymentId || intentos >= 2)) {
+          setEstado("rechazado");
           return;
         }
       } catch {
@@ -84,7 +93,7 @@ function ConfirmacionContenido() {
       activo = false;
       if (timeout) clearTimeout(timeout);
     };
-  }, [numero, token, paymentId]);
+  }, [numero, token, paymentId, volvioPorFallo]);
 
   const titulo = estado === "pagado" ? "Pago confirmado" : estado === "rechazado" ? "Pago no aprobado" : estado === "error" ? "No pudimos consultar el pedido" : estado === "pendiente" ? "Pago en proceso" : "Confirmando tu pago";
   const mensaje = estado === "pagado"

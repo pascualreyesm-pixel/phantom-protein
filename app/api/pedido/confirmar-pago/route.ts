@@ -10,7 +10,8 @@ export async function POST(request: NextRequest) {
     const token = typeof body?.token === "string" ? body.token.trim() : "";
     const paymentId = typeof body?.paymentId === "string" ? body.paymentId.trim() : "";
 
-    if (!numero || !token || token.length < 30 || !paymentId || paymentId.length > 100) {
+    // Los IDs de pago de Mercado Pago son numéricos; "null" llega cuando no hubo pago.
+    if (!numero || !token || token.length < 30 || !/^\d{1,30}$/.test(paymentId)) {
       return NextResponse.json({ error: "Datos de confirmación inválidos." }, { status: 400 });
     }
 
@@ -23,9 +24,10 @@ export async function POST(request: NextRequest) {
       headers: { "Cache-Control": "no-store, max-age=0" },
     });
   } catch (error) {
+    // El detalle técnico queda en los logs; al cliente solo un mensaje genérico.
     console.error("Error confirmando pago desde el retorno:", error);
     return NextResponse.json({
-      error: error instanceof Error ? error.message : "No pudimos validar el pago.",
+      error: "No pudimos validar el pago todavía.",
     }, { status: 409, headers: { "Cache-Control": "no-store, max-age=0" } });
   }
 }
