@@ -66,7 +66,7 @@ export const catalogoProductos: GrupoProducto[] = [
     nombre: "Pack Proteína + Creatina",
     etiqueta: "PACK ESPECIAL · 1,5 KG + 300 G",
     descripcion: "Una proteína Phantom de 1,5 kg a elección de sabor + creatina monohidratada 100% de 300 g. Precio especial $69.300.",
-    imagen: "/images/phantom/hero-conoce.webp",
+    imagen: "/images/phantom/pack-fuerza.jpg",
     productoIds: ["pack-proteina-creatina-vainilla", "pack-proteina-creatina-chocolate"],
     variantes: [
       { id: "pack-proteina-creatina-vainilla", etiqueta: "Proteína Vainilla" },
